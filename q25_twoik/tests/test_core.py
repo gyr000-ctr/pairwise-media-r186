@@ -6,11 +6,13 @@ import pytest
 import q25_twoik as pkg
 
 
-def bad(fn):
+def raises(exc, prefix, fn):
     try:
         fn()
-    except ValueError:
-        return True
+    except exc as e:
+        return str(e).startswith(prefix)
+    except Exception:
+        return False
     return False
 
 
@@ -23,21 +25,21 @@ def dist(a, b):
 
 
 CASES = [
-    ("完全可达", lambda: close(pkg.solve((0.0, 0.0), (0.0, 1.0), 1.0, 1.0, (0.1, 0.0))[1], (0.0, 1.0))),
-    ("前骨长度守恒", lambda: abs(dist((0.0, 0.0), pkg.solve((0.0, 0.0), (0.0, 1.0), 1.0, 1.0, (0.1, 0.0))[0]) - 1.0) <= 1e-9),
-    ("末骨长度守恒", lambda: abs(dist(pkg.solve((0.0, 0.0), (0.0, 1.0), 1.0, 1.0, (0.1, 0.0))[0], (0.0, 1.0)) - 1.0) <= 1e-9),
-    ("伸直时共线", lambda: close(pkg.solve((0.0, 0.0), (2.0, 0.0), 1.0, 1.0)[0], (1.0, 0.0)) and close(pkg.solve((0.0, 0.0), (2.0, 0.0), 1.0, 1.0)[1], (2.0, 0.0))),
-    ("够不到钳到最远", lambda: close(pkg.solve((0.0, 0.0), (5.0, 0.0), 1.0, 1.0)[1], (2.0, 0.0))),
-    ("太近钳到最短", lambda: pkg.solve((0.0, 0.0), (0.1, 0.0), 1.0, 0.5)[1] == (0.5, 0.0)),
+    ("完全可达末端精确", lambda: pkg.solve((0.0, 0.0), (0.0, 1.0), 1.0, 1.0, (0.1, 0.0))[1] == (0.0, 1.0)),
+    ("三约束同时成立", lambda: all(abs(dist((0.0, 0.0), r[0]) - 1.0) <= 1e-9 and abs(dist(r[0], r[1]) - 1.0) <= 1e-9 and close(r[1], (0.0, 1.0)) for r in (pkg.solve((0.0, 0.0), (0.0, 1.0), 1.0, 1.0, (0.1, 0.0)),))),
+    ("伸直时共线", lambda: close(pkg.solve((0.0, 0.0), (2.0, 0.0), 1.0, 1.0)[0], (1.0, 0.0)) and pkg.solve((0.0, 0.0), (2.0, 0.0), 1.0, 1.0)[1] == (2.0, 0.0)),
+    ("够不到钳到最远", lambda: pkg.solve((0.0, 0.0), (5.0, 0.0), 1.0, 1.0)[1] == (2.0, 0.0) and abs(dist((0.0, 0.0), pkg.solve((0.0, 0.0), (5.0, 0.0), 1.0, 1.0)[0]) - 1.0) <= 1e-9),
+    ("太近钳到最短", lambda: pkg.solve((0.0, 0.0), (0.1, 0.0), 1.0, 0.5)[1] == (0.5, 0.0) and abs(dist(pkg.solve((0.0, 0.0), (0.1, 0.0), 1.0, 0.5)[0], (0.5, 0.0)) - 0.5) <= 1e-9),
     ("极向量决定弯向", lambda: pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (0.0, 1.0))[0][1] > 0 and pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (0.0, -1.0))[0][1] < 0),
-    ("极向量镜像", lambda: close(pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (0.0, 1.0))[0], (pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (0.0, -1.0))[0][0], -pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (0.0, -1.0))[0][1]))),
-    ("三维求解", lambda: abs(dist((0.0, 0.0, 0.0), pkg.solve((0.0, 0.0, 0.0), (0.0, 1.0, 1.0), 1.0, 1.0)[0]) - 1.0) <= 1e-9),
-    ("目标与根重合", lambda: all(abs(dist((1.0, 1.0), pkg.solve((1.0, 1.0), (1.0, 1.0), 1.0, 1.0)[0]) - 1.0) <= 1e-9 for _ in (0,))),
-    ("骨长非法", lambda: bad(lambda: pkg.solve((0.0, 0.0), (1.0, 0.0), 0.0, 1.0)) and bad(lambda: pkg.solve((0.0, 0.0), (1.0, 0.0), 1.0, -2.0))),
-    ("点非法", lambda: bad(lambda: pkg.solve((0.0, 0.0), (float("inf"), 0.0), 1.0, 1.0))),
-    ("维度不一致", lambda: bad(lambda: pkg.solve((0.0, 0.0), (1.0, 0.0, 0.0), 1.0, 1.0))),
-    ("单点目标在根上沿 x", lambda: abs(dist((0.0, 0.0), pkg.solve((0.0, 0.0), (0.5, 0.0), 1.0, 1.0)[0]) - 1.0) <= 1e-9),
-    ("极向量共线不崩", lambda: all(abs(v) < 1e9 for v in pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (9.0, 0.0))[0])),]
+    ("极向量反向精确镜像", lambda: abs(pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (0.0, 1.0))[0][0] - pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (0.0, -1.0))[0][0]) <= 1e-12 and abs(pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (0.0, 1.0))[0][1] + pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (0.0, -1.0))[0][1]) <= 1e-12),
+    ("极向量正倍数不动", lambda: pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (0.0, 1.0))[0] == pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (0.0, 5.0))[0] and pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (0.0, 0.25))[0] == pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (0.0, 1.0))[0]),
+    ("三维求解三约束", lambda: all(abs(dist((0.0, 0.0, 0.0), pkg.solve((0.0, 0.0, 0.0), (0.0, 1.0, 1.0), 1.0, 1.0)[0]) - 1.0) <= 1e-9 and abs(dist(pkg.solve((0.0, 0.0, 0.0), (0.0, 1.0, 1.0), 1.0, 1.0)[0], pkg.solve((0.0, 0.0, 0.0), (0.0, 1.0, 1.0), 1.0, 1.0)[1]) - 1.0) <= 1e-9 for _ in (0,))),
+    ("目标与根重合", lambda: pkg.solve((1.0, 1.0), (1.0, 1.0), 1.0, 1.0)[1] == (1.0, 1.0) and abs(dist((1.0, 1.0), pkg.solve((1.0, 1.0), (1.0, 1.0), 1.0, 1.0)[0]) - 1.0) <= 1e-9 and abs(dist(pkg.solve((1.0, 1.0), (1.0, 1.0), 1.0, 1.0)[0], (1.0, 1.0)) - 1.0) <= 1e-9),
+    ("骨长非法与类型", lambda: raises(ValueError, "骨长", lambda: pkg.solve((0.0, 0.0), (1.0, 0.0), 0.0, 1.0)) and raises(ValueError, "骨长", lambda: pkg.solve((0.0, 0.0), (1.0, 0.0), 1.0, -2.0)) and raises(TypeError, "骨长类型", lambda: pkg.solve((0.0, 0.0), (1.0, 0.0), "1", 1.0))),
+    ("点维度与点分量", lambda: raises(ValueError, "根维度", lambda: pkg.solve((0.0,), (1.0, 0.0), 1.0, 1.0)) and raises(TypeError, "根分量", lambda: pkg.solve((0.0, "x"), (1.0, 0.0), 1.0, 1.0)) and raises(TypeError, "目标分量", lambda: pkg.solve((0.0, 0.0), (1.0, None), 1.0, 1.0))),
+    ("非有限与维度不一致", lambda: raises(ValueError, "非有限", lambda: pkg.solve((0.0, 0.0), (float("inf"), 0.0), 1.0, 1.0)) and raises(ValueError, "维度", lambda: pkg.solve((0.0, 0.0), (1.0, 0.0, 0.0), 1.0, 1.0))),
+    ("极向量维度与分量", lambda: raises(ValueError, "极向量维度", lambda: pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (1.0,))) and raises(TypeError, "极向量分量", lambda: pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (1.0, "x"))) and raises(ValueError, "极向量维度", lambda: pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (0.0, 0.0, 0.0)))),
+    ("极向量共线退化", lambda: all(abs(v) < 1e9 for v in pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (9.0, 0.0))[0]) and abs(dist((0.0, 0.0), pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (9.0, 0.0))[0]) - 2.0) <= 1e-9 and abs(dist(pkg.solve((0.0, 0.0), (2.0, 0.0), 2.0, 2.0, (9.0, 0.0))[0], (2.0, 0.0)) - 2.0) <= 1e-9),]
 
 
 @pytest.mark.parametrize("name,check", CASES, ids=[c[0] for c in CASES])
