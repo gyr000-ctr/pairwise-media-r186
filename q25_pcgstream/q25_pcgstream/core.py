@@ -12,6 +12,10 @@ class PcgStreams:
         """取下一个 32 位值"""
         raise NotImplementedError
 
+    def advances(self, stream):
+        """该流已推进的状态数"""
+        raise NotImplementedError
+
     def split(self, stream):
         """派生新流编号"""
         raise NotImplementedError
@@ -21,5 +25,5 @@ class PcgStreams:
         raise NotImplementedError
 
     def reset(self, stream):
-        """重置到起点"""
+        """回卷该流状态与计数"""
         raise NotImplementedError

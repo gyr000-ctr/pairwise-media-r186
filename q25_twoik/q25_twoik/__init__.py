@@ -1,3 +1,3 @@
-from .core import solve
+from .core import solve, evaluations, reset_stats
 
-__all__ = ["solve"]
+__all__ = ["solve", "evaluations", "reset_stats"]
